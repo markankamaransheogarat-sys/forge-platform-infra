@@ -1,0 +1,23 @@
+---
+- name: Install Nginx package
+  ansible.builtin.package:
+    name: nginx
+    state: present
+
+- name: Deploy hardened nginx.conf
+  ansible.builtin.copy:
+    src: ../../../nginx/nginx.conf
+    dest: /etc/nginx/nginx.conf
+    mode: "0644"
+  notify: Reload nginx
+
+- name: Deploy upstream vhost configuration
+  ansible.builtin.copy:
+    src: ../../../nginx/conf.d/forge_upstream.conf
+    dest: /etc/nginx/conf.d/forge_upstream.conf
+    mode: "0644"
+  notify: Reload nginx
+
+- name: Validate nginx configuration before reload
+  ansible.builtin.command: nginx -t
+  changed_when: false

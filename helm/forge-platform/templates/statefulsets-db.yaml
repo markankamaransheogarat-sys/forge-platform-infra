@@ -1,0 +1,107 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: forge-postgres
+spec:
+  serviceName: forge-postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: forge-postgres
+  template:
+    metadata:
+      labels:
+        app: forge-postgres
+    spec:
+      containers:
+        - name: postgres
+          image: {{ .Values.databases.postgres.image }}
+          ports:
+            - containerPort: {{ .Values.databases.postgres.port }}
+          env:
+            - name: POSTGRES_DB
+              value: forge
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: forge-db-credentials
+                  key: postgres_user
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: forge-db-credentials
+                  key: postgres_password
+          volumeMounts:
+            - name: pgdata
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+    - metadata:
+        name: pgdata
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: {{ .Values.databases.postgres.storage }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: forge-postgres
+spec:
+  clusterIP: None
+  selector:
+    app: forge-postgres
+  ports:
+    - port: {{ .Values.databases.postgres.port }}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: forge-mysql
+spec:
+  serviceName: forge-mysql
+  replicas: 1
+  selector:
+    matchLabels:
+      app: forge-mysql
+  template:
+    metadata:
+      labels:
+        app: forge-mysql
+    spec:
+      containers:
+        - name: mysql
+          image: {{ .Values.databases.mysql.image }}
+          args: ["--innodb-buffer-pool-size=256M", "--log-bin=mysql-bin", "--binlog-format=ROW"]
+          ports:
+            - containerPort: {{ .Values.databases.mysql.port }}
+          env:
+            - name: MYSQL_DATABASE
+              value: forge_ledger
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: forge-db-credentials
+                  key: mysql_root_password
+          volumeMounts:
+            - name: mysqldata
+              mountPath: /var/lib/mysql
+  volumeClaimTemplates:
+    - metadata:
+        name: mysqldata
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: {{ .Values.databases.mysql.storage }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: forge-mysql
+spec:
+  clusterIP: None
+  selector:
+    app: forge-mysql
+  ports:
+    - port: {{ .Values.databases.mysql.port }}

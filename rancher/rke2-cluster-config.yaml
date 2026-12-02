@@ -1,0 +1,14 @@
+# Hardened RKE2 Control-Plane Configuration managed via Rancher
+profile: cis
+write-kubeconfig-mode: "0600"
+cni: cilium
+disable:
+  - rke2-ingress-nginx
+
+etcd-snapshot-schedule-cron: "0 */6 * * *"
+etcd-snapshot-retention: 12
+
+kube-apiserver-arg:
+  - "audit-log-path=/var/log/rancher/k8s-audit.log"
+  - "audit-log-maxage=30"
+  - "anonymous-auth=false"

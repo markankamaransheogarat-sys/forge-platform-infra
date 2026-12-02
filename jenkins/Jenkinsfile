@@ -1,0 +1,75 @@
+pipeline {
+    agent any
+
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+        timeout(time: 20, unit: 'MINUTES')
+    }
+
+    environment {
+        REGISTRY   = 'ghcr.io/markankamaransheogarat-sys'
+        IMAGE_TAG  = "${env.GIT_COMMIT.take(8)}"
+        KUBE_NS    = 'forge-platform'
+    }
+
+    stages {
+        stage('Validate & Lint Infra') {
+            parallel {
+                stage('Terraform & Nginx') {
+                    steps {
+                        sh 'python3 tests/validate_infra.py'
+                        sh 'terraform -chdir=terraform-aws fmt -check -recursive'
+                    }
+                }
+                stage('Helm & Ansible') {
+                    steps {
+                        sh 'helm lint helm/forge-platform'
+                        sh 'ansible-playbook --syntax-check -i ansible/inventory/hosts.yml ansible/site.yml'
+                    }
+                }
+            }
+        }
+
+        stage('Build & Vulnerability Scan') {
+            steps {
+                sh 'docker build -t ${REGISTRY}/beam-pulse:${IMAGE_TAG} .'
+                sh 'trivy image --exit-code 1 --severity CRITICAL ${REGISTRY}/beam-pulse:${IMAGE_TAG}'
+            }
+        }
+
+        stage('Deploy Staging (Helm / Rancher Fleet)') {
+            steps {
+                script {
+                    forgeDeploy(
+                        namespace: "${env.KUBE_NS}-staging",
+                        release: 'forge-platform',
+                        imageTag: env.IMAGE_TAG,
+                        valuesFile: 'helm/forge-platform/values.yaml'
+                    )
+                }
+            }
+        }
+
+        stage('Promote to Production') {
+            when { branch 'main' }
+            steps {
+                input message: 'Approve production rollout via Rancher/Helm?'
+                script {
+                    forgeDeploy(
+                        namespace: env.KUBE_NS,
+                        release: 'forge-platform',
+                        imageTag: env.IMAGE_TAG,
+                        valuesFile: 'helm/forge-platform/values.yaml'
+                    )
+                }
+            }
+        }
+    }
+
+    post {
+        failure {
+            echo "Pipeline failed for commit ${env.IMAGE_TAG}; triggering alert hook."
+        }
+    }
+}

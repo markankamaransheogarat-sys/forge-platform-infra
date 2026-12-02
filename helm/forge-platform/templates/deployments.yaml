@@ -1,0 +1,109 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: beam-pulse
+  labels:
+    app: beam-pulse
+spec:
+  replicas: {{ .Values.services.beamPulse.replicas }}
+  selector:
+    matchLabels:
+      app: beam-pulse
+  template:
+    metadata:
+      labels:
+        app: beam-pulse
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: "/metrics"
+        prometheus.io/port: "{{ .Values.services.beamPulse.port }}"
+    spec:
+      containers:
+        - name: beam-pulse
+          image: {{ .Values.services.beamPulse.image }}
+          ports:
+            - containerPort: {{ .Values.services.beamPulse.port }}
+              name: http
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+            limits:
+              cpu: "1"
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: beam-pulse
+spec:
+  selector:
+    app: beam-pulse
+  ports:
+    - port: {{ .Values.services.beamPulse.port }}
+      targetPort: http
+      name: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aegis-gateway
+  labels:
+    app: aegis-gateway
+spec:
+  replicas: {{ .Values.services.aegisGateway.replicas }}
+  selector:
+    matchLabels:
+      app: aegis-gateway
+  template:
+    metadata:
+      labels:
+        app: aegis-gateway
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: "/metrics"
+        prometheus.io/port: "{{ .Values.services.aegisGateway.port }}"
+    spec:
+      containers:
+        - name: aegis-gateway
+          image: {{ .Values.services.aegisGateway.image }}
+          ports:
+            - containerPort: {{ .Values.services.aegisGateway.port }}
+              name: http
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+            limits:
+              cpu: "1"
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: aegis-gateway
+spec:
+  selector:
+    app: aegis-gateway
+  ports:
+    - port: {{ .Values.services.aegisGateway.port }}
+      targetPort: http
+      name: http

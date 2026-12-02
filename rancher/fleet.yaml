@@ -1,0 +1,37 @@
+defaultNamespace: forge-platform
+helm:
+  chart: ./helm/forge-platform
+  releaseName: forge-platform
+  valuesFiles:
+    - values.yaml
+
+targetCustomizations:
+  - name: staging-k3s
+    clusterSelector:
+      matchLabels:
+        env: staging
+    helm:
+      values:
+        global:
+          environment: staging
+          domain: staging.forge.internal
+        services:
+          beamPulse:
+            replicas: 1
+          aegisGateway:
+            replicas: 1
+
+  - name: prod-eks-rancher
+    clusterSelector:
+      matchLabels:
+        env: prod
+    helm:
+      values:
+        global:
+          environment: prod
+          domain: api.forge.internal
+        services:
+          beamPulse:
+            replicas: 3
+          aegisGateway:
+            replicas: 3

@@ -1,0 +1,19 @@
+---
+- name: Base Linux hardening & Docker Engine across all nodes
+  hosts: all
+  become: true
+  roles:
+    - linux_hardening
+    - docker_engine
+
+- name: Configure Nginx edge reverse proxy & TLS/rate-limiting
+  hosts: edge_proxies
+  become: true
+  roles:
+    - nginx_edge
+
+- name: Bootstrap K3s cluster & register with Rancher control plane
+  hosts: k3s_masters:k3s_workers
+  become: true
+  roles:
+    - rancher_k3s

@@ -1,0 +1,22 @@
+name: Infra Validation CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyyaml ansible-core
+      - run: python3 tests/validate_infra.py
+      - run: ansible-playbook --syntax-check -i ansible/inventory/hosts.yml ansible/site.yml
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform -chdir=terraform-aws init -backend=false && terraform -chdir=terraform-aws validate
+      - uses: azure/setup-helm@v4
+      - run: helm lint helm/forge-platform

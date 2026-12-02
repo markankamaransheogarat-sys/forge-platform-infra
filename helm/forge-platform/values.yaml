@@ -1,0 +1,34 @@
+global:
+  environment: prod
+  domain: forge.internal
+
+ingress:
+  enabled: true
+  className: nginx
+  tlsSecretName: forge-tls-cert
+
+services:
+  beamPulse:
+    image: ghcr.io/markankamaransheogarat-sys/beam-pulse:0.1.0
+    replicas: 2
+    port: 4040
+    minReplicas: 2
+    maxReplicas: 8
+    targetCPUUtilizationPercentage: 70
+  aegisGateway:
+    image: ghcr.io/markankamaransheogarat-sys/aegis-llm-gateway:0.2.0
+    replicas: 2
+    port: 8080
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 75
+
+databases:
+  postgres:
+    image: postgres:16-alpine
+    storage: 20Gi
+    port: 5432
+  mysql:
+    image: mysql:8.0
+    storage: 20Gi
+    port: 3306

@@ -1,0 +1,30 @@
+---
+version: 2
+plan:
+  project-key: FORGE
+  key: INFRA
+  name: Forge Platform Infrastructure & GitOps
+
+stages:
+  - Validate & Lint:
+      manual: false
+      jobs:
+        - InfraChecks
+  - Package & Deploy:
+      manual: true
+      jobs:
+        - HelmRollout
+
+InfraChecks:
+  docker:
+    image: python:3.12-alpine
+  tasks:
+    - script:
+        - pip install pyyaml
+        - python3 tests/validate_infra.py
+
+HelmRollout:
+  tasks:
+    - script:
+        - helm lint helm/forge-platform
+        - helm upgrade --install forge-platform helm/forge-platform --namespace forge-platform --create-namespace --atomic

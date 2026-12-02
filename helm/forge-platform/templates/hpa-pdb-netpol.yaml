@@ -1,0 +1,52 @@
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: beam-pulse-hpa
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: beam-pulse
+  minReplicas: {{ .Values.services.beamPulse.minReplicas }}
+  maxReplicas: {{ .Values.services.beamPulse.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ .Values.services.beamPulse.targetCPUUtilizationPercentage }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: beam-pulse-pdb
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: beam-pulse
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: db-private-ingress-only
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values: ["forge-postgres", "forge-mysql"]
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values: ["beam-pulse", "aegis-gateway"]
+      ports:
+        - protocol: TCP
+          port: 5432
+        - protocol: TCP
+          port: 3306

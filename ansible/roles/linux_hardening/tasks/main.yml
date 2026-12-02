@@ -1,0 +1,31 @@
+---
+- name: Tune Linux kernel sysctl parameters for high-concurrency networking
+  ansible.posix.sysctl:
+    name: "{{ item.key }}"
+    value: "{{ item.value }}"
+    state: present
+    reload: true
+  loop:
+    - { key: "net.core.somaxconn", value: "65535" }
+    - { key: "net.ipv4.tcp_max_syn_backlog", value: "16384" }
+    - { key: "net.ipv4.ip_local_port_range", value: "1024 65535" }
+    - { key: "vm.swappiness", value: "10" }
+    - { key: "fs.file-max", value: "2097152" }
+
+- name: Enforce persistent file descriptor limits
+  ansible.builtin.copy:
+    dest: /etc/security/limits.d/99-forge.conf
+    mode: "0644"
+    content: |
+      * soft nofile 1048576
+      * hard nofile 1048576
+
+- name: Harden SSH daemon configuration
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: "{{ item.regexp }}"
+    line: "{{ item.line }}"
+  loop:
+    - { regexp: "^#?PasswordAuthentication", line: "PasswordAuthentication no" }
+    - { regexp: "^#?PermitRootLogin", line: "PermitRootLogin prohibit-password" }
+    - { regexp: "^#?X11Forwarding", line: "X11Forwarding no" }
