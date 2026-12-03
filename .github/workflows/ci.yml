@@ -14,6 +14,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install pyyaml ansible-core
+      - run: ansible-galaxy collection install ansible.posix
       - run: python3 tests/validate_infra.py
       - run: ansible-playbook --syntax-check -i ansible/inventory/hosts.yml ansible/site.yml
       - uses: hashicorp/setup-terraform@v3
